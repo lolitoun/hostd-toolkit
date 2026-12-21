@@ -1,0 +1,1125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hostd-toolkit</title>
+<link rel="icon" id="favicon" href="data:,">
+<style>
+  .viz-root {
+    color-scheme: light;
+    --surface-0: #f4f4f2; --surface-1: #ffffff; --border: #e2e2de; --grid: #ececea;
+    --text-primary: #191919; --text-secondary: #666666;
+    --series-1: #257de0; --series-2: #a35bd6; --track: #ececea; --closed: #8a8a86;
+    --good: #0aac23; --good-text: #006c10; --warning: #fbb315; --warning-text: #8a5a00;
+    --critical: #dc3c3d; --critical-text: #b42324;
+  }
+  @media (prefers-color-scheme: dark) {
+    .viz-root {
+      color-scheme: dark;
+      --surface-0: #111111; --surface-1: #191919; --border: #2e2e2e; --grid: #262626;
+      --text-primary: #efefef; --text-secondary: #9c9c9c;
+      --series-1: #338ced; --series-2: #b77de0; --track: #2a2a2a; --closed: #6b6b68;
+      --good: #0aac23; --good-text: #4cd463; --warning: #fbb315; --warning-text: #f5c451;
+      --critical: #dc3c3d; --critical-text: #f07474;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, "Segoe UI", sans-serif; }
+  .viz-root { background: var(--surface-0); color: var(--text-primary); min-height: 100vh; padding: 16px 24px 40px; }
+  h1 { font-size: 20px; margin: 0; font-weight: 600; }
+  h2 { font-size: 15px; margin: 0 0 12px; font-weight: 600; }
+  .muted { color: var(--text-secondary); }
+  .small { font-size: 12px; }
+  .header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 12px; }
+  .header .right { margin-left: auto; display: flex; gap: 12px; align-items: center; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px;
+          border: 1px solid var(--border); background: var(--surface-1); font-size: 13px; white-space: nowrap; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+  .l0 { background: var(--good); } .l1 { background: var(--warning); } .l2 { background: var(--critical); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { border: 1px solid var(--border); background: var(--surface-1); border-radius: 6px; padding: 2px 8px; font-size: 12px; white-space: nowrap; }
+  .chip b { font-size: 13px; font-variant-numeric: tabular-nums; }
+  .chip.orange { border-color: var(--warning); } .chip.red { border-color: var(--critical); }
+  .flags { display: flex; gap: 4px; }
+  .flag { padding: 2px; border-radius: 4px; line-height: 0; opacity: .45; border: 1px solid transparent; background: none; }
+  .flag.active { opacity: 1; border-color: var(--text-secondary); }
+  .flag:hover { opacity: 1; }
+  .flag svg { width: 24px; height: 16px; border-radius: 2px; display: block; }
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 16px; }
+  .tab { border: 1px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0; background: none; padding: 8px 16px; font-weight: 500; color: var(--text-secondary); margin-bottom: -1px; }
+  .tab.active { background: var(--surface-1); border-color: var(--border); color: var(--text-primary); }
+  .tab .tag { font-size: 11px; padding: 1px 6px; border-radius: 999px; margin-left: 6px; border: 1px solid var(--border); font-weight: 400; }
+  .tab .tag.on { border-color: var(--good); color: var(--good-text); }
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 14px 18px; margin-bottom: 16px; }
+  button, select, input { font: inherit; color: var(--text-primary); background: var(--surface-1); border: 1px solid var(--border);
+                   border-radius: 8px; padding: 5px 12px; }
+  button, select { cursor: pointer; }
+  button:hover, select:hover, input:hover { border-color: var(--text-secondary); }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+  input.scale { width: 76px; padding: 1px 6px; font-size: 12px; text-align: right; border-radius: 6px; }
+  button.primary { background: var(--series-1); border-color: var(--series-1); color: #fff; font-weight: 600; }
+  button.danger { color: var(--critical-text); }
+  button.link { border: 0; padding: 0 2px; background: none; color: var(--series-1); text-decoration: underline dotted; font-size: 12px; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  th { text-align: right; font-weight: 500; font-size: 12px; color: var(--text-secondary); padding: 4px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  td { text-align: right; padding: 7px 8px; border-bottom: 1px solid var(--grid); white-space: nowrap; vertical-align: middle; }
+  th.l, td.l { text-align: left; }
+  .letter { font-weight: 600; }
+  .vols { font-size: 12px; color: var(--text-secondary); }
+  .bar { display: inline-block; height: 10px; background: var(--track); border-radius: 5px; vertical-align: middle; overflow: hidden; position: relative; }
+  .bar i { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 5px; transition: width .45s ease-out; }
+  .bar .busy { background: var(--series-1); }
+  .bar .rd { background: var(--series-1); }
+  .bar .wr { background: var(--series-2); }
+  .bar.n1 .busy { background: var(--warning); } .bar.n2 .busy { background: var(--critical); }
+  .bar.center i.rd { left: auto; right: 50%; border-radius: 5px 0 0 5px; }
+  .bar.center i.wr { left: 50%; border-radius: 0 5px 5px 0; }
+  .bar.center::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--text-secondary); }
+  .bar.center { overflow: visible; }
+  .hbar { height: 10px; background: var(--track); border-radius: 5px; overflow: hidden; }
+  .hbar > span { display: block; height: 100%; background: var(--series-1); border-radius: 0 4px 4px 0; }
+  .hbar.alert > span { background: var(--critical); }
+  .val { display: inline-block; min-width: 54px; text-align: right; font-size: 13px; }
+  .val.sm { min-width: 34px; font-size: 12px; }
+  .red { color: var(--critical-text); font-weight: 600; } .orange { color: var(--warning-text); font-weight: 600; }
+  .scroll { overflow-x: auto; }
+  svg.spark { display: block; }
+  .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; font-size: 12px; color: var(--text-secondary); margin-bottom: 6px; }
+  .legend .ln::before { content: ""; display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 5px; background: currentColor; }
+  .legend .s1 { color: var(--series-1); } .legend .s2 { color: var(--series-2); }
+  .legend b { color: var(--text-secondary); font-weight: 400; }
+  .legend i { display: inline-block; width: 18px; height: 10px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+  .legend .right { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+  #tip { position: fixed; pointer-events: none; background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--border);
+         border-radius: 6px; padding: 6px 10px; font-size: 12px; line-height: 1.5; display: none; z-index: 10; box-shadow: 0 2px 8px rgba(0,0,0,.15);
+         width: max-content; max-width: 320px; }
+  [data-k="modelIn"], [data-k="tbIn"], .edit-only { display: none; }
+  .editing [data-k="modelIn"], .editing [data-k="tbIn"], .editing .edit-only { display: inline-block; }
+  .editing [data-k="model"], .editing [data-k="rateV"], .editing .view-only { display: none; }
+  input.model { width: 260px; padding: 2px 6px; font-size: 12px; border-radius: 6px; }
+  .help p { margin: 6px 0; }
+  .help code { word-break: break-word; }
+  table.lexicon td { white-space: normal; vertical-align: top; font-size: 13px; text-align: left; }
+  table.lexicon td:first-child { white-space: nowrap; }
+  .grid3 { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 16px; }
+  @media (max-width: 900px) { .grid3 { grid-template-columns: 1fr; } }
+  .big { font-size: 26px; font-weight: 600; line-height: 1.2; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+  .list { margin: 6px 0 0; padding-left: 20px; } .list li { margin: 2px 0; }
+  .badge { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); white-space: nowrap; }
+  .badge.open { border-color: var(--good); color: var(--good-text); }
+  .badge.closed { border-color: var(--closed); background: var(--track); }
+  .badge.alert { border-color: var(--critical); color: var(--critical-text); }
+  .badge.full { border-color: var(--warning); }
+  td.tight, th.tight { width: 1%; white-space: nowrap; padding-right: 14px; }
+  .cellbar { min-width: 120px; text-align: left; } .cellbar .hbar { margin-bottom: 3px; }
+  .tl-row { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 10px; height: 22px; }
+  .tl-track { position: relative; height: 14px; background: var(--track); border-radius: 3px; }
+  .tl-seg { position: absolute; top: 0; height: 14px; border-radius: 3px; min-width: 2px; }
+  .tl-seg.closed { background: var(--closed); }
+  .tl-seg.got { background: var(--series-1); top: 4px; height: 6px; }
+  .tl-axis { position: relative; height: 18px; margin-left: 120px; }
+  .tl-axis span { position: absolute; transform: translateX(-50%); font-size: 11px; color: var(--text-secondary); }
+  .log { font: 12px/1.5 ui-monospace, Consolas, monospace; max-height: 320px; overflow: auto; white-space: pre-wrap; user-select: text; }
+  .log .ALERT { color: var(--critical-text); font-weight: 600; }
+  .log .WARNING { color: var(--warning-text); font-weight: 600; }
+  .log .ACTION, .log .OK { color: var(--good-text); }
+  .banner { border: 1px solid var(--critical); color: var(--critical-text); background: var(--surface-1); border-radius: 8px; padding: 8px 12px; margin-bottom: 16px; display: none; }
+  .offcard { border-left: 4px solid var(--series-1); }
+  .offcard ul { margin: 6px 0; padding-left: 20px; }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+  .card-head h2 { margin: 0; }
+  .info { display: inline-block; width: 14px; height: 14px; line-height: 13px; border-radius: 50%; border: 1px solid var(--text-secondary);
+          font-size: 10px; font-style: italic; font-weight: 600; text-align: center; cursor: help; margin-left: 3px; }
+  #reasons { margin: -4px 0 12px; font-size: 13px; }
+  #reasons div { display: flex; align-items: center; gap: 6px; margin: 2px 0; }
+  details > summary { cursor: pointer; }
+  #toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--text-primary); color: var(--surface-1);
+           padding: 8px 16px; border-radius: 8px; display: none; font-size: 13px; z-index: 20; }
+</style>
+</head>
+<body>
+<div class="viz-root">
+  <div class="header">
+    <h1>hostd-toolkit</h1>
+    <span class="pill" id="overall"><span class="dot l0"></span>...</span>
+    <div class="chips" id="chips"></div>
+    <div class="right">
+      <span class="muted small" id="updated"></span>
+      <div class="flags">
+        <button class="flag" data-lang="en" title="English" aria-label="English"><svg viewBox="0 0 60 40">
+          <rect width="60" height="40" fill="#012169"/>
+          <path d="M0,0 60,40 M60,0 0,40" stroke="#fff" stroke-width="8"/>
+          <path d="M0,0 60,40 M60,0 0,40" stroke="#C8102E" stroke-width="3"/>
+          <path d="M30,0 V40 M0,20 H60" stroke="#fff" stroke-width="12"/>
+          <path d="M30,0 V40 M0,20 H60" stroke="#C8102E" stroke-width="7"/></svg></button>
+        <button class="flag" data-lang="fr" title="Fran&ccedil;ais" aria-label="Fran&ccedil;ais"><svg viewBox="0 0 60 40">
+          <rect width="20" height="40" fill="#002395"/><rect x="20" width="20" height="40" fill="#fff"/><rect x="40" width="20" height="40" fill="#ED2939"/></svg></button>
+      </div>
+      <button id="quit" data-t="quit"></button>
+    </div>
+  </div>
+
+  <div id="reasons"></div>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="disks" data-t="tabDisks"></button>
+    <button class="tab" data-tab="rotation"><span data-t="tabRotation"></span> <span class="tag" id="rot-tag"></span></button>
+  </div>
+
+  <!-- ============================== DISKS -->
+  <section id="tab-disks">
+    <div class="card">
+      <div class="legend" id="disks-head">
+        <span class="ln s1"><b data-t="legRead"></b></span><span class="ln s2"><b data-t="legWrite"></b></span>
+        <button class="small view-only" id="b-edit" data-t="editDisks"></button>
+        <span class="edit-only small" data-t="editHint"></span>
+        <button class="small primary edit-only" id="b-save" data-t="saveDisks"></button>
+        <button class="small edit-only" id="b-cancel" data-t="cancelEdit"></button>
+        <span class="right"><span data-t="tpScaleLbl"></span>
+          <input class="scale" id="tp-scale" type="number" min="1" max="100000" step="any" data-t-aria="tpScaleAria"> MiB/s</span>
+      </div>
+      <div class="scroll">
+        <table>
+          <thead><tr>
+            <th class="l" data-t="thDisk"></th><th class="l" data-t="thBusy"></th><th class="l" data-t="thBusy3h"></th>
+            <th style="text-align:center" data-t="thThroughput"></th>
+            <th data-t="thHour"></th><th data-t="thToday"></th><th data-t="thPace"></th>
+          </tr></thead>
+          <tbody id="disk-rows"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2><span data-t="memH"></span> <span class="muted small" style="font-weight:400" data-t="memSub"></span></h2>
+      <div class="legend"><span class="ln s1"><b data-t="legHostdRam"></b></span><span class="ln s2"><b data-t="legPaged"></b></span></div>
+      <div id="mem-graph"></div>
+    </div>
+
+    <div class="card">
+      <h2><span data-t="daysH"></span> <span class="muted small" style="font-weight:400" data-t="daysSub"></span></h2>
+      <div class="legend">
+        <span class="ln s1"><b data-t="legRead"></b></span><span class="ln s2"><b data-t="legWritten"></b></span>
+        <span class="right"><span data-t="daysScaleLbl"></span>
+          <input class="scale" id="days-scale" type="number" min="0" max="1000000" step="any" data-t-aria="daysScaleAria">
+          <span data-t="unitGB"></span> <span id="days-auto"></span></span>
+      </div>
+      <div class="scroll"><table id="days-table"></table></div>
+    </div>
+
+    <div class="card help"><details data-open="HelpNetOpen"><summary><h2 style="display:inline" data-t="helpNetH"></h2></summary><div data-t="helpNet"></div></details></div>
+    <div class="card help"><details data-open="HelpConsoleOpen"><summary><h2 style="display:inline" data-t="helpConsoleH"></h2></summary><div data-t="helpConsole"></div></details></div>
+  </section>
+
+  <!-- ============================== WRITE ROTATION -->
+  <section id="tab-rotation" hidden>
+    <div class="banner" id="rot-banner"></div>
+
+    <div class="card offcard" id="rot-off">
+      <div data-t="rotOffText"></div>
+      <div class="controls">
+        <button class="primary" id="b-on" data-t="turnOn"></button>
+        <span class="muted" data-t="closeAfter"></span>
+        <select class="close-after" data-t-aria="closeAfterAria">
+          <option value="2.5"></option><option value="5"></option><option value="10"></option><option value="20"></option>
+        </select>
+      </div>
+    </div>
+
+    <div id="rot-on" hidden>
+      <div class="card controls">
+        <span class="pill" id="rot-state"></span>
+        <span class="muted" data-t="closeAfter"></span>
+        <select class="close-after" data-t-aria="closeAfterAria">
+          <option value="2.5"></option><option value="5"></option><option value="10"></option><option value="20"></option>
+        </select>
+        <button id="b-off" class="danger" data-t="turnOff"></button>
+        <span class="muted small" id="rot-read"></span>
+      </div>
+
+      <div class="grid3">
+        <div class="card">
+          <h2 data-t="roVolumes"></h2>
+          <div class="big" id="closed-count">&mdash;</div>
+          <ol class="list" id="closed-list"></ol>
+          <div class="small" style="margin-top:10px;font-weight:600" data-t="nextActionsH"></div>
+          <ol class="list small" id="next-actions"></ol>
+          <div class="muted small" id="closed-rule" style="margin-top:6px"></div>
+          <div class="small" id="pending" style="margin-top:6px"></div>
+        </div>
+        <div class="card">
+          <h2 data-t="hostdMem"></h2>
+          <div class="big" id="ram">&mdash;</div>
+          <div class="hbar" id="ram-bar-box" role="img" style="margin:8px 0 4px"><span id="ram-bar" style="width:0%"></span></div>
+          <div class="muted small" id="ram-detail"></div>
+        </div>
+        <div class="card">
+          <h2 data-t="writeRateH"></h2>
+          <div class="big" id="rate">&mdash;</div>
+          <div class="muted small" data-t="rateSub"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 data-t="last3h"></h2>
+        <div class="legend">
+          <span><i style="background:var(--closed)"></i><span data-t="legClosed"></span></span>
+          <span><i style="background:var(--series-1);height:6px"></i><span data-t="legGot"></span></span>
+        </div>
+        <div id="timeline"></div>
+        <div class="tl-axis" id="timeline-axis"></div>
+      </div>
+
+      <div class="card">
+        <h2 data-t="volumesH"></h2>
+        <div class="scroll"><table>
+          <thead><tr>
+            <th class="l tight" data-t="thVolume"></th><th class="l tight" data-t="thRotation"></th><th class="l tight" data-t="thWrites"></th>
+            <th class="l" data-t="thWrittenLimit"></th><th class="l" data-t="thSpace"></th>
+            <th data-t="thWrittenToday"></th><th data-t="thReadsToday"></th><th class="tight" data-t="thFailures"></th>
+          </tr></thead>
+          <tbody id="volume-rows"></tbody>
+        </table></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2 data-t="logH"></h2><button id="b-copy" class="small" data-t="copyLog"></button></div>
+      <div class="log" id="log"></div>
+    </div>
+  </section>
+
+  <div class="card help"><details data-open="AlertsHelpOpen"><summary><h2 style="display:inline" data-t="alertsHelpH"></h2></summary><div id="alerts-help"></div></details></div>
+
+  <div class="muted small" data-t="footer"></div>
+  <div class="muted small" style="margin-top:6px">hostd-toolkit <span id="ver"></span> &middot;
+    <a href="https://github.com/lolitoun/hostd-toolkit" target="_blank" rel="noopener noreferrer">github.com/lolitoun/hostd-toolkit</a></div>
+</div>
+<div id="tip"></div>
+<div id="toast"></div>
+
+<script>
+// ================================================================ texts (English / French)
+const I18N = {
+en: {
+  allGood: 'All good', worthLook: 'Worth a look', alert: 'ALERT',
+  updated: '{0} \u00b7 started {1} \u00b7 v{2}', quit: 'Quit', tabDisks: 'Disks', tabRotation: 'Write rotation', tagOn: 'on', tagOff: 'off',
+  notRunning: 'not running', ramTitle: 'RAM used by hostd', privateLbl: ' \u00b7 private: {0} GB', cpuTitle: 'CPU used by hostd',
+  chipPaged: 'Paged pool', pagedTitle: 'Windows paged pool', chipFree: 'Free RAM', chipCommit: 'Commit', commitTitle: 'Committed memory: {0} / {1} GB',
+  chipApi: 'hostd API', noAnswer: 'no answer', unitGB: 'GB', unitTB: 'TB',
+  legRead: 'read', legWrite: 'write', legWritten: 'written',
+  tpScaleLbl: 'throughput: each full side =', tpScaleAria: 'Throughput scale, in MiB/s',
+  thDisk: 'Disk', thBusy: 'Busy', thBusy3h: 'Busy, last 3 h', thThroughput: 'Throughput (MiB/s)<br>&larr; read &middot; write &rarr;',
+  thHour: 'Last hour<br>read / written (GB)', thToday: 'Today (00:00 - 23:59)<br>read / written (GB)', thPace: 'Today\u2019s pace<br>TB/year (limit) % <span class="info" data-tip-key="paceInfo">i</span>',
+  paceInfo: 'Reads + writes of the day, projected over a year (TB/year).<br>It needs 30 minutes of measurement in the day: until then, <b>yesterday\u2019s pace</b> is shown in grey.<br>In brackets: the manufacturer\u2019s workload limit (set it with \u201cEdit disk data\u201d), then the % of that limit (orange from 100 %).',
+  firstMeasure: 'First measurement in progress...', waiting: 'waiting...', readOnlyTag: ' (read-only)', missing: 'missing',
+  after30: 'after 30 min', yesterday: 'yesterday: {0}',
+  yesterdayTitle: "Yesterday's pace: today's shows up after 30 minutes of measurement",
+  editDisks: 'Edit disk data', saveDisks: 'Save', cancelEdit: 'Cancel',
+  editHint: 'Name of each disk (empty = the name Windows gives) and manufacturer\u2019s workload limit in TB/year (datasheet; 0 = none).',
+  modelAria: 'Disk name', tbAria: 'Manufacturer\u2019s workload limit, TB/year', detectedAs: 'Windows calls it: {0}',
+  ramTitle2: 'Like Task Manager: {0} GB \u00b7 working set: {1} GB \u00b7 private: {2} GB \u00b7 the rotation safety net watches: {3} GB',
+  ramTm: 'Task Manager shows {0} GB',
+  notNumber: 'Not a number', busyTip: '{0}: {1}% busy', noSample: '{0}: no measurement',
+  memH: 'Memory', memSub: '&mdash; last 6 hours, GB', legHostdRam: 'hostd RAM', legPaged: 'Windows paged pool',
+  memWait: 'The chart shows up after 2 minutes.', memTip: '{0} \u2014 hostd: {1} GB \u00b7 paged pool: {2} GB',
+  daysH: 'Last 7 days', daysSub: '&mdash; GB read / written per disk (while hostd-toolkit was running)',
+  daysScaleLbl: 'each full side =', daysScaleAria: 'Scale of the 7-day table, in GB (empty = automatic)', auto: 'auto', autoIs: '(auto: {0} GB)',
+  daysCol: '&larr; read &middot; written &rarr;', measuredFor: 'measured for {0} h', nothingYet: 'Nothing yet.',
+  helpNetH: "Why don't these numbers match the network traffic?",
+  helpNet: `<p>Both are right, they just count different things: the <b>network</b> traffic (the tray icons, hostd's own charts) is what renters
+      upload and download (what they pay for); the <b>Disks</b> tab counts what your disks really read and write (what wears them).</p>
+    <p>hostd always works with <b>whole 4 MiB sectors</b>, while renters often exchange less:</p>
+    <p>&bull; <b>Writes</b>: a renter can upload less than a sector (a small file, for example). hostd pads it and still writes
+      4 MiB to the disk. The renter only pays for what was sent.</p>
+    <p>&bull; <b>Reads</b>: a renter often asks for part of a sector. If that part is not in the Merkle cache, hostd reads the
+      whole 4 MiB to check the sector, then sends only the part asked for.</p>
+    <p>So the disks usually read and write several times more than what goes over the network.</p>`,
+  helpConsoleH: "Reading hostd's console window",
+  helpConsole: `<p>Each line is a request from a renter (for example indexd) to your host. Example:<br>
+      <code>2026-12-16T06:14:04+01:00  INFO  rhp4.siamux  RPC success  {"peerAddress": "203.0.113.7:38692", "rpc": "ReplAccounts", "elapsed": "1.4168ms"}</code></p>
+    <p>&bull; <b>Date and time</b> &middot; <b>level</b>: <code>INFO</code> = normal, <code>WARN</code> = worth a look,
+      <code>ERROR</code> = problem &middot; <b>module</b>: <code>rhp4.siamux</code> (TCP connection) or <code>rhp4.quic</code> (QUIC connection, same thing another way)
+      &middot; <code>RPC success</code> = the request worked.</p>
+    <p>&bull; <code>peerAddress</code> = the renter's address &middot; <code>rpc</code> = the <b>kind of request</b> (table below)
+      &middot; <code>elapsed</code> = how long it took (&micro;s, ms, s).</p>
+    <div class="scroll"><table class="lexicon">
+      <thead><tr><th class="l">rpc</th><th class="l">What the renter asks</th><th class="l">Disks?</th><th class="l">Normal time</th></tr></thead>
+      <tbody>
+        <tr><td><code>LatestRevision</code></td><td>"Where is our contract at?" (state, money left). The most frequent.</td><td>no</td><td>&lt; 5 ms</td></tr>
+        <tr><td><code>Settings</code></td><td>Your current prices and settings.</td><td>no</td><td>&lt; 5 ms</td></tr>
+        <tr><td><code>AccountBalance</code></td><td>The balance of its prepaid account with you.</td><td>no</td><td>&lt; 5 ms</td></tr>
+        <tr><td><code>ReplAccounts</code></td><td>Tops up its prepaid accounts from the contract (good sign: it is going to work with you).
+          Three-step exchange: the time shown also includes waiting for the renter.</td><td>database</td><td>a few ms; <span class="orange">slow for every renter = hostd is jammed</span></td></tr>
+        <tr><td><code>ReplPools</code></td><td>Tops up "pools" shared by several accounts.</td><td>database</td><td>a few ms</td></tr>
+        <tr><td><code>FundAccounts</code></td><td>Moves contract money to one or more prepaid accounts.</td><td>database</td><td>a few ms</td></tr>
+        <tr><td><code>WriteSector</code></td><td>The renter <b>uploads</b> data: hostd writes a 4 MiB sector to a disk (ingress, paid).</td><td><b>write</b></td><td>&lt; 1-2 s (also depends on the renter)</td></tr>
+        <tr><td><code>ReadSector</code></td><td>The renter <b>downloads</b> all or part of a sector (egress, paid).</td><td><b>read</b></td><td>&lt; 1 s</td></tr>
+        <tr><td><code>AppendSectors</code></td><td>Adds the sectors it just uploaded to its contract.</td><td>database</td><td>&lt; 1 s</td></tr>
+        <tr><td><code>FreeSectors</code></td><td>Removes sectors from its contract (deleted data; space is freed later).</td><td>database</td><td>&lt; 1 s</td></tr>
+        <tr><td><code>SectorRoots</code></td><td>The list of the sectors in its contract.</td><td>database</td><td>a few s for a big contract</td></tr>
+        <tr><td><code>VerifySector</code></td><td>Checks you still have a sector (reads a small part and its proof).</td><td>read</td><td>&lt; 1 s</td></tr>
+        <tr><td><code>FormContract</code></td><td><b>New contract</b> with you.</td><td>database</td><td>a few s</td></tr>
+        <tr><td><code>RenewContract</code></td><td><b>Renews</b> a contract (new end date; the old one pays you).</td><td>database</td><td>a few s</td></tr>
+        <tr><td><code>RefreshContract</code>, <code>RefreshPartial</code></td><td><b>Refreshes</b> a contract (same end date, more money because it uploads a lot).</td><td>database</td><td>a few s</td></tr>
+        <tr><td><code>AttachPools</code>, <code>DetachPools</code></td><td>Attaches or detaches prepaid accounts from a shared pool.</td><td>database</td><td>a few ms</td></tr>
+      </tbody>
+    </table></div>
+    <p><b>Lines to watch</b>: <code>WARN</code> "stream canceled with error code 0" on a ReadSector = the renter cancelled its download (harmless,
+      more frequent under heavy traffic). <code>ERROR</code> such as "failed to read sector ... The device is not ready" or "I/O device error"
+      = a disk stopped answering: check the Disks tab (disk at 100% with no throughput) and stop hostd if it lasts.</p>
+    <p><b>Quick tip</b>: <code>elapsed</code> also includes the <b>renter's</b> time (its connection, its answers, its uploads).
+      Compare renters with each other at the same minute: if only one is slow, it is that renter, not your host.
+      If <b>every</b> <code>ReplAccounts</code> takes seconds at the same time, hostd itself is jammed.</p>`,
+  rotOffText: `<h2>Write rotation is off</h2>
+    <p style="margin-top:0">hostd decides on its own which volume receives new data, and it often piles it onto a few volumes.
+      You cannot choose where it writes: the only lever is a volume's <b>read-only</b> flag. Read-only volumes are still read normally
+      (proofs, downloads); they just receive no new data.</p>
+    <p>When the rotation is on:</p>
+    <ul>
+      <li>a writable volume that received <b id="off-gb">10 GB</b> since it was (re)opened is set read-only;</li>
+      <li>never more than <b id="off-max">3</b> read-only volumes at once: when the limit is reached, the oldest one is reopened first;</li>
+      <li>one change at a time; each change is checked in hostd's volume list, then it waits <span id="off-wait">30</span> s before the next one;</li>
+      <li>safety net: if hostd's memory goes over <b id="off-ram">10 GB</b>, every volume is reopened and the rotation turns itself off;</li>
+      <li>turning it off, or quitting hostd-toolkit, puts the volumes back the way they were.</li>
+    </ul>
+    <p><b>Why never more than 3?</b> To place each new sector, hostd scans the free slots of <b>all</b> volumes first and only then skips the
+      read-only ones. Read-only volumes that still have lots of free space make that scan very slow: with 9 volumes out of 10 read-only,
+      we saw hostd's SQLite write queue jam and its memory climb to 14-24 GB. With at most 3 out of 10, memory stayed around 1.5-1.9 GB.</p>
+    <p class="muted small">You need at least 3 volumes. Tested with hostd 2.12.2 only.</p>`,
+  turnOn: 'Turn on', turnOff: 'Turn off', closeAfter: 'Close a volume after', closeAfterAria: 'Data received before a volume is set read-only',
+  roVolumes: 'Read-only volumes', nextActionsH: 'Next actions', hostdMem: 'hostd memory', writeRateH: 'Write rate',
+  rateSub: 'average of the last 30 minutes (all volumes)', last3h: 'Last 3 hours', legClosed: 'read-only (set by the rotation)', legGot: 'received data',
+  volumesH: 'Volumes', thVolume: 'Volume', thRotation: 'Rotation', thWrites: 'Writes', thWrittenLimit: 'Written / close limit', thSpace: 'Space used',
+  thWrittenToday: 'Written today<br>(00:00 - 23:59)', thReadsToday: 'Reads today<br>(00:00 - 23:59)', thFailures: 'Failures (read / write)',
+  logH: 'Log', copyLog: 'Copy the log', logCopied: 'Log copied', selectedCtrlC: 'Selected: press Ctrl+C',
+  bWritable: '&#9679; Writable', bClosed: '&#128274; Read-only since {0}', bFull: '&#9724; Full, skipped', bUnavail: '&#9888; Unavailable', bOutside: 'Not in rotation',
+  cellRO: '&#128274; read-only', cellRW: '<b>&#9998; writable</b>', freeGB: '{0} GB free', usedOf: '{0} / {1} GB',
+  inFewSec: 'in a few seconds', aroundAt: 'around {0} at the current rate', timeUnknown: 'time unknown: nothing is being written right now',
+  toGo: '{0} GB to go, {1}', thatVolume: 'that volume',
+  naNone: 'Nothing: the read-only volumes were not set by hostd-toolkit.',
+  naReopen: 'Reopen {0} (oldest read-only), ', naWhenKnown: 'when {0} reaches {1} ({2})', naWhenOther: 'when another volume reaches {0}',
+  naThenKnown: 'Then set {0} read-only', naThenOther: 'Then set that volume read-only (the one hostd will have chosen, not known yet)',
+  naSetKnown: 'Set {0} read-only when it reaches {1} ({2})', naSetOther: 'Set the next volume that reaches {0} read-only (the one hostd chooses, not known yet)',
+  bnSafety: "SAFETY NET: hostd's memory went over {0} GB. Every volume was reopened and the rotation turned itself off. Turn it back on when hostd is back to normal.",
+  bnApi: "hostd's API does not answer: {0}", bnNoExe: 'hostd.exe not found on this PC: the memory safety net watches nothing.',
+  rotState: '<b>On</b> \u00b7 read-only after {0} GB \u00b7 {1} read-only at most', hostdReadAt: 'hostd read at {0}',
+  sinceTxt: 'since {0}', nextToReopen: ' \u00b7 next to reopen',
+  closedRule: 'A writable volume is set read-only once it received {0} GB; if {1} are already read-only, the oldest one is reopened first.',
+  applying: '&#9203; hostd is applying "{0}" to {1} (for {2} s)', roWord: 'read-only', rwWord: 'writable',
+  checkedNext: "&#10003; {0} checked {1} in hostd's list \u00b7 next move possible in {2} s",
+  checking: "&#9203; checking that {0} is {1} in hostd's volume list...",
+  ramDetail: 'safety net at {0} GB: above it, every volume is reopened and the rotation turns off',
+  tlClosed: '<b>{0}</b><br>read-only {1} \u2192 {2} ({3} min)', now: 'now', tlGot: '<b>{0}</b><br>{1} \u2192 {2}<br>{3} GB received',
+  confirmOn: 'Turn the write rotation on?\n\nhostd-toolkit will set some volumes read-only in turn (never more than {0} at once).\nTurning it off or quitting puts them back.',
+  confirmOff: 'Turn the write rotation off?\n\nThe volumes will be put back the way they were before.',
+  confirmQuit: 'Stop hostd-toolkit?\n\nThe data is saved and used at the next start.', quitOn: '\nThe volumes set read-only by the rotation will be put back first.', quitOff: '\nThis does not touch hostd.',
+  stoppedMsg: 'hostd-toolkit stopped \u2014 you can close this tab', stoppedTitle: 'hostd-toolkit (stopped)',
+  tkNoAnswer: 'hostd-toolkit does not answer (window closed?)', tkNoAnswerTitle: '(stopped?)', tkNoAnswerToast: 'hostd-toolkit does not answer: {0}', refused: 'Refused',
+  levels: { INFO: 'INFO', ACTION: 'ACTION', WARNING: 'WARNING', ALERT: 'ALERT', OK: 'OK' },
+  alertsHelpH: 'What the light means',
+  alertsHelp: `<p>The light at the top shows the worst alert of the moment. It is the same on both tabs, the reasons are written under it,
+      and the third tray icon next to the clock (the disc) takes its color.</p>
+    <p><span class="dot l2"></span> <b>ALERT</b>: a disk Windows no longer sees; hostd read/write failures in the last 30 minutes;
+      a volume hostd says is unavailable; hostd.exe not running; Windows committed memory above {0} %; volumes the rotation could not put back.</p>
+    <p><span class="dot l1"></span> <b>Worth a look</b>: a disk busy above {1} % for {2} min; today's pace above the manufacturer's limit;
+      hostd using more than {3} GB of memory (the rotation's safety net acts at {4} GB); hostd's API not answering;
+      the safety net turned the rotation off; hostd refused a change or the rotation is stuck (shown for 30 min).</p>
+    <p><span class="dot l0"></span> <b>All good</b>: none of the above.</p>
+    <p class="muted">An alert shows up at once and goes away after 2 calm minutes, so the light does not blink.</p>`,
+  footer: 'This dashboard is only reachable from this PC. To stop hostd-toolkit, use "Quit" here or in the tray icon menu (it saves the data and puts read-only volumes back). Closing its window also stops it but leaves the volumes as they are: start it again, or run it with -Restore.'
+},
+fr: {
+  allGood: 'Tout va bien', worthLook: '\u00c0 regarder', alert: 'ALERTE',
+  updated: '{0} \u00b7 lanc\u00e9 le {1} \u00b7 v{2}', quit: 'Quitter', tabDisks: 'Disques', tabRotation: 'Rotation des \u00e9critures', tagOn: 'en marche', tagOff: '\u00e9teinte',
+  notRunning: 'arr\u00eat\u00e9', ramTitle: 'RAM utilis\u00e9e par hostd', privateLbl: ' \u00b7 priv\u00e9e : {0} Go', cpuTitle: 'Processeur utilis\u00e9 par hostd',
+  chipPaged: 'Pool pagin\u00e9', pagedTitle: 'Pool pagin\u00e9 de Windows', chipFree: 'RAM libre', chipCommit: 'M\u00e9moire engag\u00e9e', commitTitle: 'M\u00e9moire engag\u00e9e : {0} / {1} Go',
+  chipApi: 'API hostd', noAnswer: 'pas de r\u00e9ponse', unitGB: 'Go', unitTB: 'To',
+  legRead: 'lecture', legWrite: '\u00e9criture', legWritten: '\u00e9crit',
+  tpScaleLbl: 'd\u00e9bit : chaque c\u00f4t\u00e9 plein =', tpScaleAria: '\u00c9chelle du d\u00e9bit, en MiB/s',
+  thDisk: 'Disque', thBusy: 'Occup\u00e9', thBusy3h: 'Occup\u00e9, 3 derni\u00e8res h', thThroughput: 'D\u00e9bit (MiB/s)<br>&larr; lecture &middot; \u00e9criture &rarr;',
+  thHour: 'Derni\u00e8re heure<br>lu / \u00e9crit (Go)', thToday: 'Ce jour (00h00 \u00e0 23h59)<br>lu / \u00e9crit (Go)', thPace: 'Rythme du jour<br>To/an (limite) % <span class="info" data-tip-key="paceInfo">i</span>',
+  paceInfo: 'Lectures + \u00e9critures du jour, projet\u00e9es sur un an (To/an).<br>Il faut 30 minutes de mesure dans la journ\u00e9e : avant, le <b>rythme d\u2019hier</b> est affich\u00e9 en gris.<br>Entre parenth\u00e8ses : la limite du fabricant (\u00e0 r\u00e9gler avec \u00ab Modifier les donn\u00e9es des disques \u00bb), puis le % de cette limite (orange \u00e0 partir de 100 %).',
+  firstMeasure: 'Premi\u00e8re mesure en cours...', waiting: 'en attente...', readOnlyTag: ' (lecture seule)', missing: 'disparu',
+  after30: 'apr\u00e8s 30 min', yesterday: 'hier : {0}',
+  yesterdayTitle: 'Rythme d\u2019hier : celui du jour appara\u00eet apr\u00e8s 30 minutes de mesure',
+  editDisks: 'Modifier les donn\u00e9es des disques', saveDisks: 'Enregistrer', cancelEdit: 'Annuler',
+  editHint: 'Nom de chaque disque (vide = le nom donn\u00e9 par Windows) et limite du fabricant en To/an (fiche technique ; 0 = aucune).',
+  modelAria: 'Nom du disque', tbAria: 'Limite du fabricant, To/an', detectedAs: 'Windows l\u2019appelle : {0}',
+  ramTitle2: 'Comme le Gestionnaire des t\u00e2ches : {0} Go \u00b7 working set : {1} Go \u00b7 priv\u00e9e : {2} Go \u00b7 surveill\u00e9e par le garde-fou : {3} Go',
+  ramTm: 'le Gestionnaire des t\u00e2ches affiche {0} Go',
+  notNumber: "Ce n'est pas un nombre", busyTip: '{0} : occup\u00e9 \u00e0 {1} %', noSample: '{0} : pas de mesure',
+  memH: 'M\u00e9moire', memSub: '&mdash; 6 derni\u00e8res heures, en Go', legHostdRam: 'RAM de hostd', legPaged: 'Pool pagin\u00e9 de Windows',
+  memWait: 'Le graphique appara\u00eet au bout de 2 minutes.', memTip: '{0} \u2014 hostd : {1} Go \u00b7 pool pagin\u00e9 : {2} Go',
+  daysH: '7 derniers jours', daysSub: '&mdash; Go lus / \u00e9crits par disque (pendant que hostd-toolkit tournait)',
+  daysScaleLbl: 'chaque c\u00f4t\u00e9 plein =', daysScaleAria: '\u00c9chelle du tableau 7 jours, en Go (vide = automatique)', auto: 'auto', autoIs: '(auto : {0} Go)',
+  daysCol: '&larr; lu &middot; \u00e9crit &rarr;', measuredFor: 'mesur\u00e9 pendant {0} h', nothingYet: "Rien pour l'instant.",
+  helpNetH: 'Pourquoi ces chiffres ne collent pas avec le trafic r\u00e9seau ?',
+  helpNet: `<p>Les deux sont justes, mais ils ne comptent pas la m\u00eame chose : le trafic <b>r\u00e9seau</b> (les ic\u00f4nes pr\u00e8s de l'horloge, les graphiques de hostd)
+      est ce que les clients envoient et t\u00e9l\u00e9chargent (donc ce qu'ils paient) ; l'onglet <b>Disques</b> compte ce que les disques lisent et \u00e9crivent vraiment (donc leur usure).</p>
+    <p>hostd travaille toujours par <b>secteur entier de 4 Mio</b>, alors que les clients \u00e9changent souvent moins :</p>
+    <p>&bull; <b>\u00c9criture</b> : un client peut envoyer moins qu'un secteur (un petit fichier, par exemple).
+      hostd compl\u00e8te avec des z\u00e9ros et \u00e9crit quand m\u00eame 4 Mio sur le disque. Le client ne paie que ce qu'il a envoy\u00e9.</p>
+    <p>&bull; <b>Lecture</b> : un client demande souvent un morceau de secteur. Si ce morceau n'est pas dans le cache Merkle,
+      hostd lit les 4 Mio pour v\u00e9rifier le secteur, puis n'envoie que le morceau demand\u00e9.</p>
+    <p>R\u00e9sultat : les disques lisent et \u00e9crivent souvent plusieurs fois plus que ce qui passe sur le r\u00e9seau.</p>`,
+  helpConsoleH: 'Lire la fen\u00eatre noire de hostd',
+  helpConsole: `<p>Chaque ligne = une demande d'un client (\u00ab renter \u00bb, par exemple indexd) \u00e0 ton n\u0153ud. Exemple :<br>
+      <code>2026-12-16T06:14:04+01:00  INFO  rhp4.siamux  RPC success  {"peerAddress": "203.0.113.7:38692", "rpc": "ReplAccounts", "elapsed": "1.4168ms"}</code></p>
+    <p>&bull; <b>Date et heure</b> &middot; <b>niveau</b> : <code>INFO</code> = normal, <code>WARN</code> = \u00e0 regarder,
+      <code>ERROR</code> = probl\u00e8me &middot; <b>module</b> : <code>rhp4.siamux</code> (connexion TCP) ou <code>rhp4.quic</code> (connexion QUIC, m\u00eame chose par un autre chemin)
+      &middot; <code>RPC success</code> = la demande a r\u00e9ussi.</p>
+    <p>&bull; <code>peerAddress</code> = l'adresse du client &middot; <code>rpc</code> = le <b>type de demande</b> (tableau ci-dessous)
+      &middot; <code>elapsed</code> = le temps mis (&micro;s = millioni\u00e8me de seconde, ms = milli\u00e8me, s = seconde).</p>
+    <div class="scroll"><table class="lexicon">
+      <thead><tr><th class="l">rpc</th><th class="l">Ce que le client demande</th><th class="l">Disques ?</th><th class="l">Temps normal</th></tr></thead>
+      <tbody>
+        <tr><td><code>LatestRevision</code></td><td>\u00ab O\u00f9 en est notre contrat ? \u00bb (\u00e9tat, argent restant). Le plus fr\u00e9quent.</td><td>non</td><td>&lt; 5 ms</td></tr>
+        <tr><td><code>Settings</code></td><td>Tes prix et r\u00e9glages du moment.</td><td>non</td><td>&lt; 5 ms</td></tr>
+        <tr><td><code>AccountBalance</code></td><td>Le solde de son compte pr\u00e9pay\u00e9 chez toi.</td><td>non</td><td>&lt; 5 ms</td></tr>
+        <tr><td><code>ReplAccounts</code></td><td>Recharge ses comptes pr\u00e9pay\u00e9s avec l'argent du contrat (bon signe : il va travailler avec toi).
+          \u00c9change en 3 temps : le temps affich\u00e9 compte aussi l'attente de la r\u00e9ponse du client.</td><td>base</td><td>quelques ms ; <span class="orange">lent pour tous les clients = hostd encombr\u00e9</span></td></tr>
+        <tr><td><code>ReplPools</code></td><td>Recharge des \u00ab r\u00e9serves \u00bb communes \u00e0 plusieurs comptes.</td><td>base</td><td>quelques ms</td></tr>
+        <tr><td><code>FundAccounts</code></td><td>Verse de l'argent du contrat sur un ou plusieurs comptes pr\u00e9pay\u00e9s.</td><td>base</td><td>quelques ms</td></tr>
+        <tr><td><code>WriteSector</code></td><td>Le client t'<b>envoie</b> des donn\u00e9es : hostd \u00e9crit un secteur de 4 Mio sur un disque (ingress, pay\u00e9).</td><td><b>\u00e9criture</b></td><td>&lt; 1-2 s (d\u00e9pend aussi du client)</td></tr>
+        <tr><td><code>ReadSector</code></td><td>Le client <b>t\u00e9l\u00e9charge</b> tout ou partie d'un secteur (egress, pay\u00e9).</td><td><b>lecture</b></td><td>&lt; 1 s</td></tr>
+        <tr><td><code>AppendSectors</code></td><td>Ajoute \u00e0 son contrat les secteurs qu'il vient d'envoyer.</td><td>base</td><td>&lt; 1 s</td></tr>
+        <tr><td><code>FreeSectors</code></td><td>Retire des secteurs de son contrat (donn\u00e9es supprim\u00e9es ; la place se lib\u00e8re plus tard).</td><td>base</td><td>&lt; 1 s</td></tr>
+        <tr><td><code>SectorRoots</code></td><td>La liste des secteurs de son contrat.</td><td>base</td><td>quelques s pour un gros contrat</td></tr>
+        <tr><td><code>VerifySector</code></td><td>V\u00e9rifie que tu as toujours un secteur (lit un petit morceau et sa preuve).</td><td>lecture</td><td>&lt; 1 s</td></tr>
+        <tr><td><code>FormContract</code></td><td><b>Nouveau contrat</b> avec toi.</td><td>base</td><td>quelques s</td></tr>
+        <tr><td><code>RenewContract</code></td><td><b>Renouvelle</b> un contrat (nouvelle date de fin ; le revenu de l'ancien t'est vers\u00e9).</td><td>base</td><td>quelques s</td></tr>
+        <tr><td><code>RefreshContract</code>, <code>RefreshPartial</code></td><td><b>Rafra\u00eechit</b> un contrat (m\u00eame date de fin, plus d'argent parce qu'il envoie beaucoup).</td><td>base</td><td>quelques s</td></tr>
+        <tr><td><code>AttachPools</code>, <code>DetachPools</code></td><td>Rattache ou d\u00e9tache des comptes pr\u00e9pay\u00e9s d'une r\u00e9serve commune.</td><td>base</td><td>quelques ms</td></tr>
+      </tbody>
+    </table></div>
+    <p><b>Lignes \u00e0 surveiller</b> : <code>WARN</code> \u00ab stream canceled with error code 0 \u00bb sur un ReadSector = le client a annul\u00e9 son t\u00e9l\u00e9chargement (sans gravit\u00e9,
+      plus fr\u00e9quent quand le trafic est fort). <code>ERROR</code> comme \u00ab failed to read sector ... The device is not ready \u00bb ou \u00ab I/O device error \u00bb
+      = un disque ne r\u00e9pond plus : regarder l'onglet Disques (disque \u00e0 100 % sans d\u00e9bit) et arr\u00eater hostd si \u00e7a dure.</p>
+    <p><b>Rep\u00e8re rapide</b> : <code>elapsed</code> compte aussi le temps du <b>client</b> (sa connexion, ses r\u00e9ponses, ses envois).
+      Compare les clients entre eux \u00e0 la m\u00eame minute : si un seul est lent, c'est <b>lui</b> qui est lent, pas ton n\u0153ud.
+      Si <b>tous</b> les <code>ReplAccounts</code> passent \u00e0 plusieurs secondes en m\u00eame temps, c'est hostd qui est encombr\u00e9.</p>`,
+  rotOffText: `<h2>La rotation des \u00e9critures est \u00e9teinte</h2>
+    <p style="margin-top:0">hostd choisit seul le volume qui re\u00e7oit les nouvelles donn\u00e9es, et il les entasse souvent sur quelques volumes.
+      On ne peut pas choisir o\u00f9 il \u00e9crit : le seul levier est l'option <b>lecture seule</b> d'un volume. Un volume en lecture seule est toujours lu
+      normalement (preuves, t\u00e9l\u00e9chargements) ; il ne re\u00e7oit simplement plus de nouvelles donn\u00e9es.</p>
+    <p>Quand la rotation est allum\u00e9e :</p>
+    <ul>
+      <li>un volume en \u00e9criture qui a re\u00e7u <b id="off-gb">10 Go</b> depuis sa (r\u00e9)ouverture passe en lecture seule ;</li>
+      <li>jamais plus de <b id="off-max">3</b> volumes en lecture seule en m\u00eame temps : \u00e0 la limite, le plus ancien est d'abord rouvert ;</li>
+      <li>un seul changement \u00e0 la fois ; chaque changement est v\u00e9rifi\u00e9 dans la liste des volumes de hostd, puis une attente de <span id="off-wait">30</span> s avant le suivant ;</li>
+      <li>garde-fou : si la m\u00e9moire de hostd d\u00e9passe <b id="off-ram">10 Go</b>, tous les volumes sont rouverts et la rotation s'\u00e9teint toute seule ;</li>
+      <li>l'\u00e9teindre, ou quitter hostd-toolkit, remet les volumes comme avant.</li>
+    </ul>
+    <p><b>Pourquoi jamais plus de 3 ?</b> Pour placer chaque nouveau secteur, hostd parcourt d'abord les cases libres de <b>tous</b> les volumes, et seulement
+      ensuite \u00e9carte ceux en lecture seule. Des volumes en lecture seule qui ont encore beaucoup de place rendent ce parcours tr\u00e8s lent : avec 9 volumes
+      sur 10 en lecture seule, la file d'\u00e9criture SQLite de hostd s'est bloqu\u00e9e et sa m\u00e9moire est mont\u00e9e \u00e0 14-24 Go. Avec 3 sur 10 au plus, elle est rest\u00e9e vers 1,5-1,9 Go.</p>
+    <p class="muted small">Il faut au moins 3 volumes. Test\u00e9 avec hostd 2.12.2 seulement.</p>`,
+  turnOn: 'Allumer', turnOff: '\u00c9teindre', closeAfter: 'Fermer un volume apr\u00e8s', closeAfterAria: 'Donn\u00e9es re\u00e7ues avant qu\u2019un volume passe en lecture seule',
+  roVolumes: 'Volumes en lecture seule', nextActionsH: 'Prochaines actions', hostdMem: 'M\u00e9moire de hostd', writeRateH: "D\u00e9bit d'\u00e9criture",
+  rateSub: 'moyenne des 30 derni\u00e8res minutes (tous les volumes)', last3h: '3 derni\u00e8res heures', legClosed: 'lecture seule (mise par la rotation)', legGot: 'donn\u00e9es re\u00e7ues',
+  volumesH: 'Volumes', thVolume: 'Volume', thRotation: 'Rotation', thWrites: '\u00c9criture', thWrittenLimit: '\u00c9crit / limite de fermeture', thSpace: 'Place utilis\u00e9e',
+  thWrittenToday: '\u00c9crit ce jour<br>(00h00 \u00e0 23h59)', thReadsToday: 'Lectures ce jour<br>(00h00 \u00e0 23h59)', thFailures: '\u00c9checs (lecture / \u00e9criture)',
+  logH: 'Journal', copyLog: 'Copier le journal', logCopied: 'Journal copi\u00e9', selectedCtrlC: 'S\u00e9lectionn\u00e9 : appuie sur Ctrl+C',
+  bWritable: '&#9679; En \u00e9criture', bClosed: '&#128274; Lecture seule depuis {0}', bFull: '&#9724; Plein, saut\u00e9', bUnavail: '&#9888; Indisponible', bOutside: 'Hors rotation',
+  cellRO: '&#128274; lecture seule', cellRW: '<b>&#9998; en \u00e9criture</b>', freeGB: '{0} Go libres', usedOf: '{0} / {1} Go',
+  inFewSec: 'dans quelques secondes', aroundAt: 'vers {0} au rythme actuel', timeUnknown: "heure inconnue : rien ne s'\u00e9crit en ce moment",
+  toGo: 'encore {0} Go, {1}', thatVolume: 'ce volume',
+  naNone: "Rien : les volumes en lecture seule n'ont pas \u00e9t\u00e9 ferm\u00e9s par hostd-toolkit.",
+  naReopen: 'Rouvrir {0} (le plus ancien en lecture seule), ', naWhenKnown: 'quand {0} atteindra {1} ({2})', naWhenOther: 'quand un autre volume atteindra {0}',
+  naThenKnown: 'Puis passer {0} en lecture seule', naThenOther: 'Puis passer ce volume en lecture seule (celui que hostd aura choisi, pas encore connu)',
+  naSetKnown: 'Passer {0} en lecture seule quand il atteindra {1} ({2})', naSetOther: 'Passer en lecture seule le prochain volume qui atteindra {0} (celui que hostd choisit, pas encore connu)',
+  bnSafety: "GARDE-FOU : la m\u00e9moire de hostd a d\u00e9pass\u00e9 {0} Go. Tous les volumes ont \u00e9t\u00e9 rouverts et la rotation s'est \u00e9teinte. La rallumer quand hostd est revenu \u00e0 la normale.",
+  bnApi: "L'API de hostd ne r\u00e9pond pas : {0}", bnNoExe: 'hostd.exe introuvable sur ce PC : le garde-fou m\u00e9moire ne surveille rien.',
+  rotState: '<b>En marche</b> \u00b7 lecture seule apr\u00e8s {0} Go \u00b7 {1} en lecture seule au plus', hostdReadAt: 'hostd lu \u00e0 {0}',
+  sinceTxt: 'depuis {0}', nextToReopen: ' \u00b7 prochain \u00e0 rouvrir',
+  closedRule: 'Un volume en \u00e9criture passe en lecture seule quand il a re\u00e7u {0} Go ; s\u2019il y en a d\u00e9j\u00e0 {1} en lecture seule, le plus ancien est d\u2019abord rouvert.',
+  applying: '&#9203; hostd applique \u00ab {0} \u00bb \u00e0 {1} (depuis {2} s)', roWord: 'lecture seule', rwWord: '\u00e9criture',
+  checkedNext: '&#10003; {0} v\u00e9rifi\u00e9 en {1} dans la liste de hostd \u00b7 mouvement suivant possible dans {2} s',
+  checking: '&#9203; v\u00e9rification que {0} est en {1} dans la liste des volumes de hostd...',
+  ramDetail: 'garde-fou \u00e0 {0} Go : au-dessus, tous les volumes sont rouverts et la rotation s\u2019\u00e9teint',
+  tlClosed: '<b>{0}</b><br>lecture seule {1} \u2192 {2} ({3} min)', now: 'maintenant', tlGot: '<b>{0}</b><br>{1} \u2192 {2}<br>{3} Go re\u00e7us',
+  confirmOn: 'Allumer la rotation des \u00e9critures ?\n\nhostd-toolkit va passer des volumes en lecture seule \u00e0 tour de r\u00f4le (jamais plus de {0} en m\u00eame temps).\nL\u2019\u00e9teindre ou quitter les remet comme avant.',
+  confirmOff: '\u00c9teindre la rotation des \u00e9critures ?\n\nLes volumes seront remis comme avant.',
+  confirmQuit: 'Arr\u00eater hostd-toolkit ?\n\nLes donn\u00e9es sont enregistr\u00e9es et reprises au prochain lancement.', quitOn: '\nLes volumes mis en lecture seule par la rotation seront d\u2019abord remis comme avant.', quitOff: '\nCela ne touche pas \u00e0 hostd.',
+  stoppedMsg: 'hostd-toolkit arr\u00eat\u00e9 \u2014 tu peux fermer cet onglet', stoppedTitle: 'hostd-toolkit (arr\u00eat\u00e9)',
+  tkNoAnswer: 'hostd-toolkit ne r\u00e9pond pas (fen\u00eatre ferm\u00e9e ?)', tkNoAnswerTitle: '(arr\u00eat\u00e9 ?)', tkNoAnswerToast: 'hostd-toolkit ne r\u00e9pond pas : {0}', refused: 'Refus\u00e9',
+  levels: { INFO: 'INFO', ACTION: 'ACTION', WARNING: 'ATTENTION', ALERT: 'ALERTE', OK: 'OK' },
+  alertsHelpH: 'Ce que veut dire le voyant',
+  alertsHelp: `<p>Le voyant en haut montre la pire alerte du moment. Il est le m\u00eame sur les deux onglets, les raisons sont \u00e9crites dessous,
+      et la 3e ic\u00f4ne pr\u00e8s de l\u2019horloge (le rond) prend sa couleur.</p>
+    <p><span class="dot l2"></span> <b>ALERTE</b> : un disque que Windows ne voit plus ; des \u00e9checs de lecture ou d\u2019\u00e9criture hostd dans les 30 derni\u00e8res minutes ;
+      un volume que hostd dit indisponible ; hostd.exe arr\u00eat\u00e9 ; m\u00e9moire engag\u00e9e de Windows au-dessus de {0} % ; des volumes que la rotation n\u2019a pas pu remettre.</p>
+    <p><span class="dot l1"></span> <b>\u00c0 regarder</b> : un disque occup\u00e9 \u00e0 plus de {1} % depuis {2} min ; un rythme du jour au-dessus de la limite du fabricant ;
+      hostd qui utilise plus de {3} Go de m\u00e9moire (le garde-fou de la rotation agit \u00e0 {4} Go) ; l\u2019API de hostd qui ne r\u00e9pond pas ;
+      le garde-fou qui a \u00e9teint la rotation ; un changement refus\u00e9 par hostd ou une rotation bloqu\u00e9e (affich\u00e9 30 min).</p>
+    <p><span class="dot l0"></span> <b>Tout va bien</b> : rien de tout \u00e7a.</p>
+    <p class="muted">Une alerte s\u2019allume tout de suite et s\u2019\u00e9teint apr\u00e8s 2 minutes calmes : le voyant ne clignote pas.</p>`,
+  footer: 'Ce tableau de bord n\u2019est accessible que depuis ce PC. Pour arr\u00eater hostd-toolkit : \u00ab Quitter \u00bb ici ou dans le menu de l\u2019ic\u00f4ne pr\u00e8s de l\u2019horloge (les donn\u00e9es sont enregistr\u00e9es et les volumes en lecture seule remis). Fermer sa fen\u00eatre l\u2019arr\u00eate aussi, mais laisse les volumes comme ils sont : le relancer, ou le lancer avec -Restore.'
+}};
+
+// settings sent by hostd-toolkit with the page (language, scales, last tab); kept in its config.json
+const BOOT_RAW = "__BOOT__";
+const S = typeof BOOT_RAW === 'object' ? BOOT_RAW : { language: 'en', throughputScale: 150, daysScale: 0, tab: 'disks' };
+let LANG = S.language === 'fr' ? 'fr' : 'en';
+const t = (key, ...a) => {
+  let s = I18N[LANG][key]; if (s === undefined) s = I18N.en[key]; if (s === undefined) return key;
+  return a.length ? s.replace(/\{(\d+)\}/g, (m, i) => a[i] ?? '') : s;
+};
+const loc = () => LANG === 'fr' ? 'fr-FR' : 'en-US';
+const GB = () => t('unitGB');
+
+const TOKEN = '__TOKEN__';
+const MIB = 1e6 / 1048576;        // the script counts in MB (10^6 bytes): convert to MiB (2^20 bytes)
+const $ = id => document.getElementById(id);
+// tab icon: three disks on the color of the light (green, orange, red; grey when hostd-toolkit does not answer)
+let favLevel = null;
+function setFavicon(level) {
+  if (level === favLevel) return;
+  favLevel = level;
+  const color = { 0: '#15803d', 1: '#d97706', 2: '#c81e1e' }[level] || '#6b7280';
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect x="1" y="1" width="30" height="30" rx="7" fill="${color}"/>`
+    + '<rect x="7" y="8" width="18" height="4" rx="2" fill="#fff"/><rect x="7" y="14" width="18" height="4" rx="2" fill="#fff"/>'
+    + '<rect x="7" y="20" width="18" height="4" rx="2" fill="#fff" fill-opacity=".55"/></svg>';
+  $('favicon').href = 'data:image/svg+xml,' + encodeURIComponent(svg);
+}
+let lastHelp = '', langChangedAt = 0;
+let tab = 'disks', lastFull = 0, timer = null, disksFull = null, rot = null, stopped = false, autoDays = 1;
+
+const fmt = (n, d = 1) => (n === null || n === undefined) ? '\u2013' : Number(n).toLocaleString(loc(), { minimumFractionDigits: d, maximumFractionDigits: d });
+const fmtGB = n => fmt(n, Number.isInteger(Number(n)) ? 0 : 1);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const hhmm = ms => new Date(ms).toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const dayTime = ms => new Date(ms).toLocaleString(loc(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const volName = p => p.replace(/^[A-Za-z]:\\/, '');
+
+// static texts of the page in the chosen language
+function applyLanguage() {
+  document.documentElement.lang = LANG;
+  document.querySelectorAll('[data-t]').forEach(el => el.innerHTML = t(el.dataset.t));
+  document.querySelectorAll('[data-t-aria]').forEach(el => el.setAttribute('aria-label', t(el.dataset.tAria)));
+  document.querySelectorAll('[data-tip-key]').forEach(el => el.dataset.tip = t(el.dataset.tipKey));
+  lastHelp = '';
+  document.querySelectorAll('.flag').forEach(b => b.classList.toggle('active', b.dataset.lang === LANG));
+  document.querySelectorAll('.close-after option').forEach(o => o.textContent = fmtGB(Number(o.value)) + ' ' + GB());
+  $('days-scale').placeholder = t('auto');
+  if (rot) renderRotation(rot);
+  if (disksFull) renderDisks(disksFull);
+}
+
+function toast(txt) {
+  const m = $('toast'); m.textContent = txt; m.style.display = 'block';
+  clearTimeout(toast.t); toast.t = setTimeout(() => m.style.display = 'none', 4000);
+}
+async function post(path, body, quiet) {
+  try {
+    const r = await fetch(path, { method: 'POST', headers: { 'X-Token': TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+    const j = await r.json();
+    if (!quiet || !j.ok) toast(j.message || (j.ok ? 'OK' : t('refused')));
+    return j;
+  } catch (e) { toast(t('tkNoAnswerToast', e.message)); return null; }
+}
+
+// settings kept by hostd-toolkit (another open tab may have changed them)
+function takeSettings(s) {
+  if (!s) return;
+  S.throughputScale = s.throughputScale; S.daysScale = s.daysScale; S.tab = s.tab;
+  if (document.activeElement !== $('tp-scale')) $('tp-scale').value = s.throughputScale;
+  if (document.activeElement !== $('days-scale')) $('days-scale').value = s.daysScale > 0 ? s.daysScale : '';
+  if (s.language !== LANG && (s.language === 'en' || s.language === 'fr') && Date.now() - langChangedAt > 3000) { LANG = s.language; applyLanguage(); }
+}
+
+// ---------------------------------------------------------------- header (same on both tabs)
+function renderHeader(h) {
+  const level = h.level || 0;
+  document.title = 'hostd-toolkit';
+  setFavicon(level);
+  $('overall').innerHTML = `<span class="dot l${level}"></span>${level === 0 ? t('allGood') : level === 1 ? t('worthLook') : t('alert')}`;
+  $('overall').title = h.alerts.map(a => a.text).join('\n');
+  // reasons written under the header when the light is not green
+  const why = h.alerts.map(a => `<div><span class="dot l${a.level}"></span>${esc(a.text)}</div>`).join('');
+  if ($('reasons').dataset.h !== why) { $('reasons').innerHTML = why; $('reasons').dataset.h = why; }
+  // description of the light, with the thresholds in use
+  const a0 = h.alertsConfig, help = t('alertsHelp', a0.CommitAlertPercent, a0.BusyPercent, a0.BusyMinutes, fmtGB(a0.HostdRamWarningGB), fmtGB(h.ramLimitGB));
+  if (help !== lastHelp) { $('alerts-help').innerHTML = help; lastHelp = help; }
+  $('ver').textContent = 'v' + h.version;
+  $('updated').textContent = t('updated', new Date(h.now).toLocaleTimeString(loc(), { hourCycle: 'h23' }), dayTime(h.started), h.version);
+  const s = h.system || {}, x = h.hostd, a = h.alertsConfig;
+  const chip = (label, val, cls = '', title = '') => `<span class="chip ${cls}" title="${esc(title)}">${label} <b>${val}</b></span>`;
+  $('chips').innerHTML =
+    chip('hostd', x.process ? fmt(x.tmGB ?? x.ramGB, 2) + ' ' + GB() : t('notRunning'), !x.process ? 'red' : (x.ramGB >= a.HostdRamWarningGB ? 'orange' : ''),
+      x.process ? t('ramTitle2', fmt(x.tmGB, 2), fmt(x.ramGB, 2), fmt(x.privateGB, 2), fmt(x.guardGB, 2)) : t('ramTitle')) +
+    chip('CPU', x.cpu === null || x.cpu === undefined ? '\u2013' : fmt(x.cpu, 0) + ' %', '', t('cpuTitle')) +
+    chip(t('chipPaged'), fmt(s.pagedGB, 2) + ' ' + GB(), '', t('pagedTitle')) +
+    chip(t('chipFree'), fmt(s.availableGB, 1) + '/' + fmt(s.totalGB, 0) + ' ' + GB()) +
+    chip(t('chipCommit'), (s.commitPct ?? '\u2013') + ' %', s.commitPct >= a.CommitAlertPercent ? 'red' : '', t('commitTitle', fmt(s.commitGB, 1), fmt(s.commitLimitGB, 0))) +
+    (x.process && !x.ok && x.contacted ? chip(t('chipApi'), t('noAnswer'), 'orange', x.message) : '');
+  const tag = $('rot-tag');
+  tag.textContent = h.rotationEnabled ? t('tagOn') : t('tagOff');
+  tag.className = 'tag' + (h.rotationEnabled ? ' on' : '');
+}
+
+// ---------------------------------------------------------------- DISKS tab
+// small chart placed by time: a gap (hostd-toolkit was stopped) stays a gap
+function timeLine(values, times, x, y) {
+  let d = '', prev = null;
+  values.forEach((v, i) => {
+    if (v === null || v === undefined) { prev = null; return; }
+    const tt = times[i];
+    d += (prev !== null && tt - prev <= 90000 ? 'L' : 'M') + x(tt).toFixed(1) + ' ' + y(v).toFixed(1);
+    prev = tt;
+  });
+  return d;
+}
+
+function spark(values, times, w, h) {
+  const n = (values || []).length;
+  if (n < 2) return `<span class="muted small">${t('waiting')}</span>`;
+  const end = Date.now(), span = 3 * 3600000, start = end - span;
+  const x = tt => 1 + (tt - start) / span * (w - 2);
+  const y = v => h - 2 - (Math.min(v, 100) / 100) * (h - 4);
+  const data = encodeURIComponent(JSON.stringify({ v: values, t: times, start, span }));
+  return `<svg class="spark" width="${w}" height="${h}" data-s="${data}">
+    <line x1="0" x2="${w}" y1="${y(100)}" y2="${y(100)}" stroke="var(--grid)"/>
+    <line x1="0" x2="${w}" y1="${y(50)}" y2="${y(50)}" stroke="var(--grid)" stroke-dasharray="2 3"/>
+    <line x1="0" x2="${w}" y1="${h - 1}" y2="${h - 1}" stroke="var(--border)"/>
+    <path d="${timeLine(values, times, x, y)}" fill="none" stroke="var(--series-1)" stroke-width="1.5" stroke-linejoin="round"/>
+    <rect width="${w}" height="${h}" fill="transparent"/></svg>`;
+}
+
+function memGraph(e) {
+  const pts = e.memory, tm = e.memoryTimes, W = Math.max(320, $('mem-graph').clientWidth || 600), H = 100;
+  if (!pts || pts.length < 2) return `<span class="muted small">${t('memWait')}</span>`;
+  const vals = pts.flatMap(p => [p.ram, p.paged]).filter(v => v !== null && v !== undefined);
+  const max = Math.max(1, Math.ceil(Math.max(...vals, 0) * 1.15));
+  const g = 34, end = Date.now(), span = 6 * 3600000, start = end - span;
+  const x = tt => g + (tt - start) / span * (W - g - 4);
+  const y = v => H - 18 - (v / max) * (H - 26);
+  let grid = '';
+  for (let k = 0; k <= 2; k++) { const v = max * k / 2; grid += `<line x1="${g}" x2="${W - 4}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${g - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--text-secondary)">${fmt(v, 0)}</text>`; }
+  const labels = [0, 0.5, 1].map(f => `<text x="${x(start + f * span)}" y="${H - 3}" text-anchor="${f === 0 ? 'start' : f === 1 ? 'end' : 'middle'}" font-size="11" fill="var(--text-secondary)">${hhmm(start + f * span)}</text>`).join('');
+  const data = encodeURIComponent(JSON.stringify({ mem: pts, t: tm, g, start, span }));
+  return `<svg class="spark" width="${W}" height="${H}" data-m="${data}">${grid}${labels}
+    <path d="${timeLine(pts.map(p => p.paged), tm, x, y)}" fill="none" stroke="var(--series-2)" stroke-width="2"/>
+    <path d="${timeLine(pts.map(p => p.ram), tm, x, y)}" fill="none" stroke="var(--series-1)" stroke-width="2"/>
+    <rect width="${W}" height="${H}" fill="transparent"/></svg>`;
+}
+
+// nearest measurement to a time (null if none within 90 s)
+function nearest(times, tt) {
+  let best = -1, bd = Infinity;
+  times.forEach((x, i) => { const d = Math.abs(x - tt); if (d < bd) { bd = d; best = i; } });
+  return bd <= 90000 ? best : -1;
+}
+const tip = $('tip');
+document.addEventListener('mousemove', ev => {
+  const svg = ev.target.closest && ev.target.closest('svg.spark');
+  const box = ev.target.closest && ev.target.closest('[data-tip]');
+  let html = '';
+  if (svg) {
+    const r = svg.getBoundingClientRect();
+    if (svg.dataset.s) {
+      const s = JSON.parse(decodeURIComponent(svg.dataset.s));
+      const tt = s.start + (ev.clientX - r.left) / r.width * s.span, i = nearest(s.t, tt);
+      html = i < 0 || s.v[i] === null ? t('noSample', hhmm(tt)) : t('busyTip', hhmm(s.t[i]), fmt(s.v[i], 0));
+    } else if (svg.dataset.m) {
+      const m = JSON.parse(decodeURIComponent(svg.dataset.m));
+      const tt = m.start + (ev.clientX - r.left - m.g) / (r.width - m.g - 4) * m.span, i = nearest(m.t, tt);
+      html = i < 0 ? t('noSample', hhmm(tt)) : t('memTip', hhmm(m.t[i]), fmt(m.mem[i].ram, 2), fmt(m.mem[i].paged, 2));
+    }
+  } else if (box) html = box.dataset.tip;
+  if (!html) { tip.style.display = 'none'; return; }
+  if (tip.dataset.h !== html) { tip.innerHTML = html; tip.dataset.h = html; }
+  tip.style.display = 'block'; tip.style.left = '0px'; tip.style.top = '0px';
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = ev.clientX + 14, y = ev.clientY + 16;
+  if (x + w > window.innerWidth - 8) x = Math.max(8, ev.clientX - w - 14);
+  if (y + h > window.innerHeight - 8) y = Math.max(8, ev.clientY - h - 12);
+  tip.style.left = x + 'px'; tip.style.top = y + 'px';
+});
+
+const rowId = l => 'd' + l.replace(':', '');
+function buildRows(e) {
+  const body = $('disk-rows');
+  const want = e.disks.map(d => d.letter).join(',');
+  if (body.dataset.disks === want) return;
+  body.dataset.disks = want;
+  body.innerHTML = e.disks.map(d => `<tr id="${rowId(d.letter)}">
+      <td class="l"><span class="letter" data-k="name"></span> <span class="muted small" data-k="model"></span>
+        <input class="model" data-k="modelIn" maxlength="80" aria-label="${esc(t('modelAria'))}"><div class="vols" data-k="vols"></div></td>
+      <td class="l"><span class="bar" style="width:80px"><i class="busy" data-k="busyBar" style="width:0"></i></span> <span class="val" data-k="busy"></span></td>
+      <td class="l" data-k="spark" style="padding-top:2px;padding-bottom:2px"></td>
+      <td style="text-align:center"><span class="val" data-k="rdV"></span> <span class="bar center" style="width:220px"><i class="rd" data-k="rdBar" style="width:0"></i><i class="wr" data-k="wrBar" style="width:0"></i></span> <span class="val" style="text-align:left" data-k="wrV"></span></td>
+      <td data-k="hour"></td>
+      <td data-k="today"></td>
+      <td><span data-k="rateV"></span><input class="scale" type="number" min="0" max="100000" step="any" data-k="tbIn" aria-label="${esc(t('tbAria'))}"></td></tr>`).join('') || `<tr><td class="l muted" colspan="7">${t('firstMeasure')}</td></tr>`;
+  if (!e.disks.length) body.dataset.disks = '';
+}
+
+// "Edit disk data": names and manufacturer's limits of every disk, typed in the table, saved together
+let editing = false, lastDisks = [];
+function startEdit() {
+  editing = true;
+  lastDisks.forEach(d => {
+    const tr = $(rowId(d.letter)); if (!tr) return;
+    const m = tr.querySelector('[data-k="modelIn"]'), l = tr.querySelector('[data-k="tbIn"]');
+    m.value = d.ownModel || ''; m.placeholder = d.detected || '';
+    l.value = d.limitTBYear > 0 ? d.limitTBYear : ''; l.placeholder = '0';
+  });
+  $('tab-disks').classList.add('editing');
+}
+function stopEdit() { editing = false; $('tab-disks').classList.remove('editing'); }
+$('b-edit').onclick = startEdit;
+$('b-cancel').onclick = stopEdit;
+$('b-save').onclick = async () => {
+  const disks = [];
+  for (const d of lastDisks) {
+    const tr = $(rowId(d.letter)); if (!tr) continue;
+    const raw = String(tr.querySelector('[data-k="tbIn"]').value).replace(',', '.').trim();
+    const tb = raw === '' ? 0 : Number(raw);
+    if (!(tb >= 0)) { toast(d.letter + ' : ' + t('notNumber')); return; }
+    disks.push({ disk: d.letter, model: tr.querySelector('[data-k="modelIn"]').value, tb });
+  }
+  const j = await post('/api/disks-edit', { disks });
+  if (j && j.ok) { stopEdit(); lastFull = 0; refresh(); }
+};
+
+function renderDisks(e) {
+  renderHeader(e.header);
+  lastDisks = e.disks;
+  const scale = S.throughputScale > 0 ? S.throughputScale : 150;
+  buildRows(e);
+  e.disks.forEach(d => {
+    const tr = $(rowId(d.letter)); if (!tr) return;
+    const q = k => tr.querySelector(`[data-k="${k}"]`);
+    const name = q('name');
+    name.textContent = d.letters.join(' ');
+    name.className = 'letter' + (d.level === 1 ? ' orange' : d.level === 2 ? ' red' : '');
+    name.title = d.reasons.join('; ');
+    q('model').textContent = d.model || '';
+    q('model').title = d.ownModel && d.detected ? t('detectedAs', d.detected) : '';
+    const vols = d.volumes.length ? d.volumes.map(v => volName(v.path) + (v.readOnly ? t('readOnlyTag') : '')).join(', ') + ` \u2014 ${fmt(d.usedTB, 2)} / ${fmt(d.totalTB, 2)} ${t('unitTB')}` : '';
+    q('vols').textContent = vols + (d.statuses.length ? ' \u2014 ' + d.statuses.map(volName).join(', ') : '');
+    const busy = d.missing ? 0 : d.busy;
+    q('busyBar').style.width = busy + '%';
+    q('busyBar').parentNode.className = 'bar n' + d.level;
+    q('busy').innerHTML = d.missing ? `<span class="red">${t('missing')}</span>` : fmt(busy, 0) + ' %';
+    const rd = d.missing ? 0 : d.readMB * MIB, wr = d.missing ? 0 : d.writeMB * MIB;
+    q('rdBar').style.width = Math.min(50, rd / scale * 50) + '%';
+    q('wrBar').style.width = Math.min(50, wr / scale * 50) + '%';
+    q('rdV').textContent = d.missing ? '\u2013' : fmt(rd, rd < 10 ? 1 : 0);
+    q('wrV').textContent = d.missing ? '\u2013' : fmt(wr, wr < 10 ? 1 : 0);
+    if (d.hourReadGB !== null) q('hour').textContent = `${fmt(d.hourReadGB, 1)} / ${fmt(d.hourWriteGB, 1)}`;
+    q('today').textContent = `${fmt(d.todayReadGB, 1)} / ${fmt(d.todayWriteGB, 1)}`;
+    const limBtn = d.limitTBYear > 0 ? fmt(d.limitTBYear, 0) : '\u2013';
+    // % of the manufacturer's limit, when one is set: orange from 100 % (grey for yesterday's figure)
+    const pct = d.limitTBYear > 0 && d.rateTBYear !== null ? ` <span class="${d.ratePct >= 100 && !d.rateYesterday ? 'orange' : 'muted'}">${fmt(d.ratePct, 0)} %</span>` : '';
+    const html = d.rateTBYear === null ? `<span class="muted">${t('after30')}</span> <span class="muted">(${limBtn})</span>`
+      : d.rateYesterday ? `<span class="muted" title="${esc(t('yesterdayTitle'))}">${t('yesterday', fmt(d.rateTBYear, 0))}</span> <span class="muted">(${limBtn})</span>${pct}`
+      : `${fmt(d.rateTBYear, 0)} <span class="muted">(${limBtn})</span>${pct}`;
+    if (q('rateV').dataset.h !== html) { q('rateV').innerHTML = html; q('rateV').dataset.h = html; }
+    if (e.full) q('spark').innerHTML = spark(d.busyHistory, e.busyTimes, 260, 46);
+  });
+  if (!e.full) return;
+  disksFull = e;
+  $('mem-graph').innerHTML = memGraph(e);
+  renderDays(e);
+}
+
+function renderDays(e) {
+  const letters = [...new Set(e.days.flatMap(j => Object.keys(j.disks)))].sort();
+  let maxGB = 0;
+  e.days.forEach(j => Object.values(j.disks).forEach(x => { maxGB = Math.max(maxGB, x.read || 0, x.written || 0); }));
+  autoDays = maxGB > 0 ? Math.ceil(maxGB) : 1;
+  const scale = S.daysScale > 0 ? S.daysScale : autoDays;
+  $('days-auto').textContent = S.daysScale > 0 ? '' : t('autoIs', fmt(autoDays, 0));
+  const pct = v => Math.min(50, (v || 0) / scale * 50).toFixed(1) + '%';
+  const day = s => new Date(s + 'T12:00:00').toLocaleDateString(loc(), { day: 'numeric', month: 'short' });
+  let h = `<thead><tr><th class="l">${t('thDisk')}</th>` + e.days.map(j => `<th style="text-align:center">${day(j.date)}<br><span class="muted">${t('daysCol')}</span></th>`).join('') + '</tr></thead><tbody>';
+  letters.forEach(l => {
+    h += `<tr><td class="l letter">${esc(l)}</td>` + e.days.map(j => {
+      const x = j.disks[l];
+      if (!x) return '<td class="muted" style="text-align:center">\u2013</td>';
+      return `<td style="text-align:center" title="${esc(t('measuredFor', fmt(x.hours, 1)))}"><span class="val sm">${fmt(x.read, 1)}</span> `
+        + `<span class="bar center" style="width:110px"><i class="rd" style="width:${pct(x.read)}"></i><i class="wr" style="width:${pct(x.written)}"></i></span>`
+        + ` <span class="val sm" style="text-align:left">${fmt(x.written, 1)}</span></td>`;
+    }).join('') + '</tr>';
+  });
+  $('days-table').innerHTML = letters.length ? h + '</tbody>' : `<tr><td class="l muted">${t('nothingYet')}</td></tr>`;
+}
+
+
+// scales typed in the page: kept by hostd-toolkit for the next start
+$('tp-scale').onchange = async ev => {
+  const v = Number(String(ev.target.value).replace(',', '.'));
+  if (!(v >= 1)) { toast(t('notNumber')); ev.target.value = S.throughputScale; return; }
+  const j = await post('/api/settings', { throughputScale: v });
+  if (j && j.ok) { S.throughputScale = v; if (disksFull) renderDisks(disksFull); }
+};
+$('days-scale').onchange = async ev => {
+  const raw = String(ev.target.value).trim();
+  const v = raw === '' ? 0 : Number(raw.replace(',', '.'));
+  if (!(v >= 0)) { toast(t('notNumber')); ev.target.value = S.daysScale > 0 ? S.daysScale : ''; return; }
+  const j = await post('/api/settings', { daysScale: v });
+  if (j && j.ok) { S.daysScale = v; if (disksFull) renderDays(disksFull); }
+};
+
+// ---------------------------------------------------------------- WRITE ROTATION tab
+function badge(v) {
+  if (v.role === 'open') return `<span class="badge open">${t('bWritable')}</span>`;
+  if (v.role === 'closed') return `<span class="badge closed">${t('bClosed', hhmm(v.closedSince))}</span>`;
+  if (v.role === 'full') return `<span class="badge full">${t('bFull')}</span>`;
+  if (v.role === 'unavailable') return `<span class="badge alert">${t('bUnavail')}</span>`;
+  return `<span class="badge muted">${t('bOutside')}</span>`;
+}
+
+// write rate of all volumes over the last 30 minutes, in GB/h
+function writeRate(e) {
+  const now = Date.now(), h = e.history.filter(x => x.t >= now - 30 * 60000);
+  if (h.length < 2) return null;
+  let gb = 0; for (const x of h) for (const r of x.got) gb += r.gb;
+  const hours = (now - h[0].t) / 3600000;
+  return hours > 0 ? gb / hours : null;
+}
+
+// the next 3 actions: what is sure (order of the read-only volumes, volume that received the most), plus a time
+// estimated with the write rate of all volumes (hostd only writes to writable ones). After that, hostd chooses.
+function nextActions(e) {
+  const byId = Object.fromEntries(e.volumes.map(v => [v.id, v]));
+  const lim = fmtGB(e.closeAfterGB) + ' ' + GB();
+  let nb = e.volumes.filter(v => v.role === 'closed' || (v.role === 'open' && v.readOnly)).length;
+  const queue = e.closed.slice();
+  const open = e.volumes.filter(v => v.role === 'open' && !v.readOnly).sort((a, b) => b.sinceOpenGB - a.sinceOpenGB);
+  const target = open.length && open[0].sinceOpenGB > 0 ? open[0] : null;
+  let when = '';
+  if (target) {
+    const left = Math.max(0, e.closeAfterGB - target.sinceOpenGB);
+    const rate = writeRate(e);
+    const eta = left <= 0 ? t('inFewSec') : rate > 0 ? t('aroundAt', hhmm(Date.now() + left / rate * 3600000)) : t('timeUnknown');
+    when = t('toGo', fmt(left, 1), eta);
+  }
+  const nameOf = id => id === null ? t('thatVolume') : esc((byId[id] || {}).path || '?');
+  const out = [];
+  for (let n = 0; out.length < 3; n++) {
+    const known = n === 0 && target;
+    const id = known ? target.id : null;
+    if (nb >= e.maxClosed) {
+      if (!queue.length) { out.push(t('naNone')); break; }
+      const oldest = queue.shift();
+      out.push(t('naReopen', nameOf(oldest)) + (known ? t('naWhenKnown', esc(target.path), lim, when) : t('naWhenOther', lim)));
+      out.push(known ? t('naThenKnown', esc(target.path)) : t('naThenOther'));
+    } else {
+      out.push(known ? t('naSetKnown', esc(target.path), lim, when) : t('naSetOther', lim));
+      nb++;
+    }
+    queue.push(id);
+  }
+  return out.slice(0, 3);
+}
+
+function logTime(ms) {
+  const d = new Date(ms), now = new Date();
+  const time = d.toLocaleTimeString(loc(), { hourCycle: 'h23' });
+  return d.toDateString() === now.toDateString() ? time : d.toLocaleDateString(loc(), { day: '2-digit', month: '2-digit' }) + ' ' + time;
+}
+
+function renderRotation(e) {
+  rot = e;
+  renderHeader(e.header);
+  const banner = [];
+  if (e.safetyStop) banner.push(t('bnSafety', fmtGB(e.ramLimitGB)));
+  if (!e.hostdOk && e.hostdContacted) banner.push(t('bnApi', esc(e.hostdMessage)));
+  if (e.ramGB === null) banner.push(t('bnNoExe'));
+  $('rot-banner').innerHTML = banner.map(a => '&#9888; ' + a).join('<br>');
+  $('rot-banner').style.display = banner.length ? 'block' : 'none';
+
+  document.querySelectorAll('.close-after').forEach(sel => {
+    if (![...sel.options].some(o => Number(o.value) === e.closeAfterGB)) sel.add(new Option(fmtGB(e.closeAfterGB) + ' ' + GB(), e.closeAfterGB));
+    if (document.activeElement !== sel) sel.value = String(e.closeAfterGB);
+  });
+  $('rot-off').hidden = e.enabled;
+  $('rot-on').hidden = !e.enabled;
+  $('off-gb').textContent = fmtGB(e.closeAfterGB) + ' ' + GB();
+  $('off-max').textContent = e.maxClosed;
+  $('off-wait').textContent = fmt(e.waitSeconds, 0);
+  $('off-ram').textContent = fmtGB(e.ramLimitGB) + ' ' + GB();
+
+  if (e.enabled) {
+    $('rot-state').innerHTML = '<span class="dot l0"></span> ' + t('rotState', fmtGB(e.closeAfterGB), e.maxClosed);
+    $('rot-read').textContent = t('hostdReadAt', e.lastRead ? new Date(e.lastRead).toLocaleTimeString(loc(), { hourCycle: 'h23' }) : '\u2014');
+    const byId = Object.fromEntries(e.volumes.map(v => [v.id, v]));
+    $('closed-count').textContent = e.closed.length + ' / ' + e.maxClosed;
+    $('closed-list').innerHTML = e.closed.map((id, i) => {
+      const v = byId[id]; if (!v) return '';
+      return `<li>${esc(v.path)} <span class="muted small">${t('sinceTxt', hhmm(v.closedSince))}${i === 0 && e.closed.length >= e.maxClosed ? t('nextToReopen') : ''}</span></li>`;
+    }).join('');
+    $('closed-rule').textContent = t('closedRule', fmtGB(e.closeAfterGB), e.maxClosed);
+    const lines = (e.requests || []).map(a => t('applying', a.readOnly ? t('roWord') : t('rwWord'), esc(a.name), a.seconds));
+    if (e.pending && !(e.requests || []).length) {
+      const how = e.pending.readOnly ? t('roWord') : t('rwWord');
+      lines.push(e.pending.checked ? t('checkedNext', esc(e.pending.name), how, e.pending.left) : t('checking', esc(e.pending.name), how));
+    }
+    $('pending').innerHTML = lines.join('<br>');
+    $('next-actions').innerHTML = nextActions(e).map(a => `<li>${a}</li>`).join('');
+
+    if (e.ramGB === null) { $('ram').textContent = '\u2014'; $('ram-bar').style.width = '0%'; }
+    else {
+      $('ram').textContent = fmt(e.ramGB, 1) + ' ' + GB();
+      $('ram-bar').style.width = Math.min(100, 100 * e.ramGB / e.ramLimitGB) + '%';
+      $('ram-bar-box').classList.toggle('alert', e.ramGB > 0.8 * e.ramLimitGB);
+    }
+    $('ram-detail').textContent = t('ramDetail', fmtGB(e.ramLimitGB)) + (e.header.hostd.tmGB != null ? ' \u00b7 ' + t('ramTm', fmt(e.header.hostd.tmGB, 2)) : '');
+    const rate = writeRate(e);
+    $('rate').textContent = rate === null ? '\u2014' : fmt(rate, 1) + ' ' + GB() + '/h';
+
+    // timeline: read-only periods and received data, per volume
+    const now = Date.now(), start = now - 3 * 3600000, span = 3 * 3600000;
+    const pos = (a, b) => `left:${Math.max(0, (Math.max(a, start) - start) / span * 100)}%;width:${Math.max(0.15, (b - Math.max(a, start)) / span * 100)}%`;
+    $('timeline').innerHTML = e.volumes.filter(v => v.role !== 'outside').map(v => {
+      const segC = e.closedLog.filter(c => c.id === v.id).map(c => {
+        const end = c.end || now;
+        const txt = t('tlClosed', esc(v.path), hhmm(c.start), c.end ? hhmm(c.end) : t('now'), Math.round((end - c.start) / 60000));
+        return `<div class="tl-seg closed" style="${pos(c.start, end)}" data-tip="${esc(txt)}"></div>`;
+      }).join('');
+      const got = [];
+      e.history.forEach(m => {
+        const r = m.got.find(x => x.id === v.id); if (!r) return;
+        const last = got[got.length - 1];
+        if (last && last.end === m.t) { last.end = m.t + 60000; last.gb += r.gb; } else got.push({ start: m.t, end: m.t + 60000, gb: r.gb });
+      });
+      const segG = got.map(s => `<div class="tl-seg got" style="${pos(s.start, Math.min(s.end, now))}" data-tip="${esc(t('tlGot', esc(v.path), hhmm(s.start), hhmm(Math.min(s.end, now)), fmt(s.gb, 2)))}"></div>`).join('');
+      return `<div class="tl-row"><span class="small">${esc(v.path)}</span><div class="tl-track">${segC}${segG}</div></div>`;
+    }).join('');
+    let axis = '';
+    for (let k = 0; k <= 6; k++) axis += `<span style="left:${k / 6 * 100}%">${hhmm(start + k * span / 6)}</span>`;
+    $('timeline-axis').innerHTML = axis;
+
+    const maxW = Math.max(0.001, ...e.volumes.map(v => v.writtenGB));
+    const maxR = Math.max(1, ...e.volumes.map(v => v.reads));
+    $('volume-rows').innerHTML = e.volumes.map(v => {
+      const used = v.totalGB > 0 ? 100 * v.usedGB / v.totalGB : 0;
+      const sinceOpen = Math.min(100, 100 * v.sinceOpenGB / e.closeAfterGB);
+      const cellOpen = v.role === 'outside' ? '<td></td>' : `<td class="cellbar"><div class="hbar"><span style="width:${sinceOpen}%"></span></div>
+          <span class="small">${t('usedOf', fmt(v.sinceOpenGB, 1), fmtGB(e.closeAfterGB))}</span></td>`;
+      return `<tr>
+        <td class="l tight">${esc(v.path)}</td>
+        <td class="l tight">${badge(v)}</td>
+        <td class="l tight">${v.readOnly ? t('cellRO') : t('cellRW')}</td>
+        ${cellOpen}
+        <td class="cellbar"><div class="hbar"><span style="width:${used}%"></span></div><span class="muted small">${t('freeGB', fmt(v.freeGB, 0))}</span></td>
+        <td class="cellbar"><div class="hbar"><span style="width:${100 * v.writtenGB / maxW}%"></span></div><span class="small">${fmt(v.writtenGB, 2)} ${GB()}</span></td>
+        <td class="cellbar"><div class="hbar"><span style="width:${100 * v.reads / maxR}%"></span></div><span class="small">${v.reads.toLocaleString(loc())}</span></td>
+        <td class="tight">${v.readFailures} / ${v.writeFailures}</td></tr>`;
+    }).join('');
+  }
+
+  // log (newest first): redrawn only when it changed, never during a selection
+  const lg = $('log');
+  const last = e.log.length ? e.log[e.log.length - 1] : null;
+  const sig = LANG + '|' + e.log.length + '|' + (last ? last.t + last.message : '');
+  const sel = window.getSelection();
+  const selecting = sel && !sel.isCollapsed && lg.contains(sel.anchorNode);
+  if (sig !== lg.dataset.sig && !selecting) {
+    const names = t('levels');
+    lg.innerHTML = e.log.slice().reverse().map(l => `<div class="${esc(l.level)}">${esc(logTime(l.t))}  ${esc((names[l.level] || l.level).padEnd(9))} ${esc(l.message)}</div>`).join('');
+    lg.dataset.sig = sig;
+  }
+}
+
+document.querySelectorAll('.close-after').forEach(sel => sel.onchange = async ev => { await post('/api/rotation/close-after', { gb: Number(ev.target.value) }); refresh(); });
+$('b-on').onclick = async () => {
+  if (!confirm(t('confirmOn', rot ? rot.maxClosed : 3))) return;
+  await post('/api/rotation/on'); refresh();
+};
+$('b-off').onclick = async () => {
+  if (!confirm(t('confirmOff'))) return;
+  await post('/api/rotation/off'); refresh();
+};
+$('b-copy').onclick = async () => {
+  const text = $('log').innerText;
+  try { await navigator.clipboard.writeText(text); toast(t('logCopied')); }
+  catch {
+    const r = document.createRange(); r.selectNodeContents($('log'));
+    const s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+    toast(document.execCommand('copy') ? t('logCopied') : t('selectedCtrlC'));
+  }
+};
+
+// ---------------------------------------------------------------- language, tabs, refresh, quit
+document.querySelectorAll('.flag').forEach(b => b.onclick = async () => {
+  if (b.dataset.lang === LANG) return;
+  langChangedAt = Date.now();
+  LANG = b.dataset.lang; S.language = LANG; applyLanguage();
+  const j = await post('/api/settings', { language: LANG });
+  langChangedAt = Date.now();
+  lastFull = 0; refresh();
+});
+
+function showTab(name, save) {
+  tab = name;
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x.dataset.tab === name));
+  $('tab-disks').hidden = name !== 'disks';
+  $('tab-rotation').hidden = name !== 'rotation';
+  if (save && S.tab !== name) { S.tab = name; post('/api/settings', { tab: name }, true); }
+  lastFull = 0; refresh();
+}
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => showTab(b.dataset.tab, true));
+
+async function getJson(path) {
+  const r = await fetch(path, { headers: { 'X-Token': TOKEN }, cache: 'no-store' });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+
+// Disks tab: current values every 0.5 s, charts and 7 days every 30 s. Write rotation tab: every 3 s.
+async function refresh() {
+  clearTimeout(timer);
+  if (stopped) return;
+  let wait = tab === 'disks' ? 500 : 3000, e = null, full = false;
+  try {
+    full = tab === 'disks' && Date.now() - lastFull > 30000;
+    e = await getJson(tab === 'rotation' ? '/api/rotation' : full ? '/api/disks' : '/api/disks-fast');
+  } catch (err) {
+    document.title = 'hostd-toolkit ' + t('tkNoAnswerTitle');
+    setFavicon(-1);
+    $('overall').innerHTML = '<span class="dot l2"></span>' + t('tkNoAnswer');
+    wait = 3000;
+  }
+  if (e) {
+    try {
+      takeSettings(e.header.settings);
+      if (tab === 'rotation') renderRotation(e);
+      else { if (full) lastFull = Date.now(); renderDisks(e); }
+    } catch (err) { console.error(err); }
+  }
+  timer = setTimeout(refresh, wait);
+}
+
+$('quit').onclick = async () => {
+  const on = rot ? rot.enabled : $('rot-tag').classList.contains('on');
+  if (!confirm(t('confirmQuit') + (on ? t('quitOn') : t('quitOff')))) return;
+  await post('/api/quit');
+  stopped = true; clearTimeout(timer);
+  $('overall').innerHTML = '<span class="dot l0"></span>' + t('stoppedMsg');
+  document.title = t('stoppedTitle');
+  setFavicon(-1);
+};
+window.addEventListener('resize', () => { if (disksFull) $('mem-graph').innerHTML = memGraph(disksFull); });
+
+document.querySelectorAll('details[data-open]').forEach(d => {
+  d.open = !!(S.open && S.open[d.dataset.open]);
+  d.addEventListener('toggle', () => {
+    S.open = S.open || {};
+    if (S.open[d.dataset.open] === d.open) return;   // the page itself set it at start
+    S.open[d.dataset.open] = d.open;
+    post('/api/settings', { [d.dataset.open]: d.open }, true);
+  });
+});
+applyLanguage();
+takeSettings(S);
+showTab(S.tab === 'rotation' ? 'rotation' : 'disks', false);
+</script>
+</body>
+</html>

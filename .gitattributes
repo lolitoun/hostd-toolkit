@@ -1,0 +1,2 @@
+# keep every file byte for byte (same SHA-256 as the release files)
+* -text

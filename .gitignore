@@ -1,0 +1,5 @@
+# created by hostd-toolkit on each PC (settings, encrypted password, history, logs)
+config.json
+data/
+STOP
+*.tmp
