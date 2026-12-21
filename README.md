@@ -15,6 +15,20 @@ It replaces [hostd-traffic-tray](https://github.com/lolitoun/hostd-traffic-tray)
 
 > Windows 10 / 11 only (Windows PowerShell 5.1, already installed). Tested with **hostd 2.12.2**.
 
+![Disks tab](docs/disks.png)
+
+![Write rotation tab](docs/rotation.png)
+
+Tray icons: sent (blue), received (pink), light (round) ![tray icons](docs/tray-icons.png)
+
+<details><summary>More screenshots</summary>
+
+![Memory and last 7 days](docs/disks-history.png)
+
+![Volumes of the write rotation](docs/rotation-volumes.png)
+
+</details>
+
 ## Install
 
 1. Download the latest release and unzip it in a folder of its own, for example `C:\hostd-toolkit`.
