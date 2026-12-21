@@ -1,5 +1,7 @@
 # Changelog
 
+[Français](CHANGELOG.fr.md)
+
 ## v1.0.0
 
 First release. hostd-toolkit brings together three tools that were used separately on a hostd node:
